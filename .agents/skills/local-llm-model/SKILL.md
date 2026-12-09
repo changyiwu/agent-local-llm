@@ -16,9 +16,9 @@ description: 在已經設定好 Ollama 的電腦上加入、試跑、量速度�
 | `-Bench <tag>` | 量生成速度與 CPU/GPU 分配 |
 | `-Remove <tag>` | 刪模型與它的衍生模型，並從所有 OpenCode 設定檔移除 |
 
-主腳本：本技能資料夾的 `manage-model.ps1`。共用函式在專案的 `.opencode/lib/LocalLlm.ps1`，腳本會自己載入。
+主腳本：本技能資料夾的 `manage-model.ps1`。共用函式在專案的 `.agents/lib/LocalLlm.ps1`，腳本會自己載入。
 
-這是**專案層級**技能，只在 agent-local-llm 專案裡生效。不要用 `skill-sync` 同步到全域。
+這是**專案層級**技能（正本 `.agents/skills/`，Claude Code 入口 `.claude/skills/`），只在 agent-local-llm 專案裡生效。不要用 `skill-sync` 同步到全域。
 
 ## 環境需求
 

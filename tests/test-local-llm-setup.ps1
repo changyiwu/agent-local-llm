@@ -16,9 +16,9 @@ Set-StrictMode -Version Latest
 
 . (Join-Path $PSScriptRoot 'assert.ps1')
 
-$SkillDir   = Join-Path $PSScriptRoot '../.opencode/skills/local-llm-setup' | Convert-Path
+$SkillDir   = Join-Path $PSScriptRoot '../.agents/skills/local-llm-setup' | Convert-Path
 $ScriptPath = Join-Path $SkillDir 'setup-local-llm.ps1'
-$LibPath    = Join-Path $PSScriptRoot '../.opencode/lib/LocalLlm.ps1' | Convert-Path
+$LibPath    = Join-Path $PSScriptRoot '../.agents/lib/LocalLlm.ps1' | Convert-Path
 
 # ---- 語法與編碼 ----------------------------------------------------------
 

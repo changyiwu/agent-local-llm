@@ -8,10 +8,10 @@
 
 | 技能 | 什麼時候用 | 腳本 |
 |------|-----------|------|
-| `local-llm-setup` | **一台電腦做一次**：偵測顯示卡、裝 Ollama、自動選一顆實測過的 Gemma、設全域上下文、揪出桌面 app 覆蓋設定、`-Check` 檢查現況 | `.opencode/skills/local-llm-setup/setup-local-llm.ps1` |
-| `local-llm-model` | **一直重複做**：加入任何模型、給它專屬上下文、量速度與 CPU/GPU 分配、刪乾淨 | `.opencode/skills/local-llm-model/manage-model.ps1` |
+| `local-llm-setup` | **一台電腦做一次**：偵測顯示卡、裝 Ollama、自動選一顆實測過的 Gemma、設全域上下文、揪出桌面 app 覆蓋設定、`-Check` 檢查現況 | `.agents/skills/local-llm-setup/setup-local-llm.ps1` |
+| `local-llm-model` | **一直重複做**：加入任何模型、給它專屬上下文、量速度與 CPU/GPU 分配、刪乾淨 | `.agents/skills/local-llm-model/manage-model.ps1` |
 
-兩支腳本共用 `.opencode/lib/LocalLlm.ps1`（設定檔讀寫、server log 解析、Ollama API）。
+兩支腳本共用 `.agents/lib/LocalLlm.ps1`（設定檔讀寫、server log 解析、Ollama API）。
 
 ## 快速開始
 
@@ -20,13 +20,13 @@
 在本專案根目錄開 PowerShell 7（Windows 用 `pwsh`，macOS 先 `brew install --cask powershell`）：
 
 ```powershell
-pwsh -NoProfile -File ./.opencode/skills/local-llm-setup/setup-local-llm.ps1 -Plan
+pwsh -NoProfile -File ./.agents/skills/local-llm-setup/setup-local-llm.ps1 -Plan
 ```
 
 先看它偵測到什麼、打算裝哪個版本。確認沒問題再跑正式設定：
 
 ```powershell
-pwsh -NoProfile -File ./.opencode/skills/local-llm-setup/setup-local-llm.ps1
+pwsh -NoProfile -File ./.agents/skills/local-llm-setup/setup-local-llm.ps1
 ```
 
 每個會改動系統的步驟（安裝 Ollama、下載模型、設定環境變數、建立 LaunchAgent、覆寫 `opencode.json`）都會先問一次。
@@ -36,7 +36,7 @@ pwsh -NoProfile -File ./.opencode/skills/local-llm-setup/setup-local-llm.ps1
 ### 試跑另一顆模型
 
 ```powershell
-pwsh -NoProfile -File ./.opencode/skills/local-llm-model/manage-model.ps1 -Add qwen3.8:27b -Context 32768
+pwsh -NoProfile -File ./.agents/skills/local-llm-model/manage-model.ps1 -Add qwen3.8:27b -Context 32768
 ```
 
 它會：
@@ -46,9 +46,9 @@ pwsh -NoProfile -File ./.opencode/skills/local-llm-model/manage-model.ps1 -Add q
 4. 送一則訊息驗證，最後量兩次生成速度與 CPU/GPU 分配。
 
 ```powershell
-pwsh -NoProfile -File ./.opencode/skills/local-llm-model/manage-model.ps1                           # 列出模型與上下文比對
-pwsh -NoProfile -File ./.opencode/skills/local-llm-model/manage-model.ps1 -Bench gemma4:12b         # 只量速度
-pwsh -NoProfile -File ./.opencode/skills/local-llm-model/manage-model.ps1 -Remove qwen3.8:27b       # 連同衍生模型與設定一起刪
+pwsh -NoProfile -File ./.agents/skills/local-llm-model/manage-model.ps1                           # 列出模型與上下文比對
+pwsh -NoProfile -File ./.agents/skills/local-llm-model/manage-model.ps1 -Bench gemma4:12b         # 只量速度
+pwsh -NoProfile -File ./.agents/skills/local-llm-model/manage-model.ps1 -Remove qwen3.8:27b       # 連同衍生模型與設定一起刪
 ```
 
 ## 支援的平台
@@ -118,7 +118,7 @@ M 系列是統一記憶體，CPU 和 GPU 共用同一塊。Metal 能取用的上
 **想跑 26B MoE 的話，自動選型的窗口只有 36–40 GB**：32 GB 差 0.6 GB 沒跨過門檻（實際上跑得動，權重才 16 GB），48 GB 以上則會跳到 31B 密集模型。這兩種情形都得手動指定：
 
 ```bash
-pwsh -NoProfile -File ./.opencode/skills/local-llm-setup/setup-local-llm.ps1 -Model gemma4:26b-a4b-it-qat -Context 32768
+pwsh -NoProfile -File ./.agents/skills/local-llm-setup/setup-local-llm.ps1 -Model gemma4:26b-a4b-it-qat -Context 32768
 ```
 
 要調整就改 `setup-local-llm.ps1` 裡的 `$GpuProfiles` / `$CpuProfiles`。
@@ -275,22 +275,23 @@ pwsh -NoProfile -File ./tests/test-local-llm-model.ps1
 - **setup**：語法與編碼、兩條選型路徑（選型表直接從腳本 AST 抽出，不另抄一份）、顯卡篩選、LaunchAgent plist、設定合併與備份、`.json`／`.jsonc` 並存、server log 解析與不一致偵測
 - **model**：參數組、tag 正規化與 registry 網址、衍生模型命名與 `num_ctx` 解析、能力旗標、速度與分配換算、顯存粗估、上下文比對、移除目標挑選（不誤刪同前綴模型）、設定移除與預設值殘留、API 欄位缺漏
 
-改到 `.opencode/lib/LocalLlm.ps1` 時兩支都要跑。
+改到 `.agents/lib/LocalLlm.ps1` 時兩支都要跑。
 
 ## 資料夾結構
 
 ```text
 agent-local-llm/
-├── .opencode/
+├── .agents/
 │   ├── lib/
 │   │   └── LocalLlm.ps1              # 兩個技能共用的函式庫（dot-source）
-│   └── skills/                       # OpenCode 專案技能（不裝到全域）
+│   └── skills/                       # 專案級技能正本（不裝到全域）
 │       ├── local-llm-setup/
 │       │   ├── SKILL.md
 │       │   └── setup-local-llm.ps1   # 新電腦設定、-Plan、-Check
 │       └── local-llm-model/
 │           ├── SKILL.md
 │           └── manage-model.ps1      # -List / -Add / -Bench / -Remove
+├── .claude/skills/<同名>/SKILL.md  # Claude Code 入口：只有同樣的 name／description，內文指向正本
 ├── tests/
 │   ├── assert.ps1                    # 兩支測試共用的斷言
 │   ├── test-local-llm-setup.ps1
@@ -304,7 +305,7 @@ agent-local-llm/
 └── .gitignore
 ```
 
-技能刻意放在 `.opencode/skills/` 這個**專案層級**路徑，只在這個專案裡生效，不安裝到 `~/.config/opencode/skills/`。它們只服務 OpenCode 接本機模型這一件事，沒有跨專案使用的理由，也不需要 `skill-sync` 同步到其他 Agent。
+技能正本刻意放在 `.agents/skills/` 這個**專案層級**路徑，只在這個專案裡生效，不安裝到 `~/.config/opencode/skills/`；Claude Code 的入口在 `.claude/skills/`，只指向正本。它們只服務 OpenCode 接本機模型這一件事，沒有跨專案使用的理由，也不需要 `skill-sync` 同步到其他 Agent。
 
 ## 授權
 

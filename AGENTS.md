@@ -5,7 +5,7 @@
 
 ## 專案簡介
 
-讓 OpenCode 能呼叫本機大模型（透過 Ollama）。產出是兩個 OpenCode 專案技能，加上一個共用的 PowerShell 7 函式庫：
+讓 OpenCode 能呼叫本機大模型（透過 Ollama）。產出是兩個專案級技能（正本在 `.agents/skills/`），加上一個共用的 PowerShell 7 函式庫：
 
 - **`local-llm-setup`**：一台電腦做一次。偵測顯示卡 → 依 VRAM 選出跑得動的 Gemma 版本 → 安裝 Ollama → 下載模型 → 設定全域上下文長度 → 寫入 `opencode.json` → 實際送訊息驗證 → 比對 server log 確認上下文真的生效。`-Check` 檢查現況。
 - **`local-llm-model`**：一直重複做。加入 Ollama registry 上任何模型、用 Modelfile 給它專屬上下文、量速度與 CPU/GPU 分配、刪乾淨。
@@ -49,7 +49,7 @@
 - [~] 階段九：驗證 24GB 以上那幾階的選型。**已在 16GB 卡上用 CPU offload 實測 MoE 與 31B 密集**：`gemma4:26b-a4b-it-qat` 更快但沒有更會自我檢查（見下方「MoE 實測」）；`gemma4:31b-it-qat` 57% 掉到 CPU、只剩 3.9 tok/s，能力也沒有明顯勝過 12B（見「31B 密集模型實測」）。**尚缺**：24GB 卡全 GPU 的表現、Apple Silicon 路徑（併入階段八）
 - [x] 階段十：讓腳本處理 `opencode.jsonc`（盤點 `.json`／`.jsonc` 並存、`-Check` 兩份都讀並揪出死項目、寫入前警告重複的 provider 定義）；測試 59 → 72 項
 - [x] 階段十一：揪出 Ollama 桌面 app 的 GUI 設定覆蓋 `OLLAMA_CONTEXT_LENGTH`（腳本比對 server log 的實際注入值，不一致就報警並給修法）；測試 72 → 89 項
-- [x] 階段十二：專案改名 `agent-local-llm`，技能依任務拆成 `local-llm-setup`／`local-llm-model`，共用函式抽成 `.opencode/lib/LocalLlm.ps1`；新增 `-Add`／`-Bench`／`-Remove`／`-List`，`-Check` 改成逐顆比對 `limit.context` 與實際上下文；測試 89 → 187 項並全開 StrictMode；在 RTX 5060 Laptop 8GB 筆電上用真的 Ollama 跑過 `-Add`（含衍生模型）→ `-List` → `-Remove` 全流程
+- [x] 階段十二：專案改名 `agent-local-llm`，技能依任務拆成 `local-llm-setup`／`local-llm-model`，共用函式抽成 `.agents/lib/LocalLlm.ps1`；新增 `-Add`／`-Bench`／`-Remove`／`-List`，`-Check` 改成逐顆比對 `limit.context` 與實際上下文；測試 89 → 187 項並全開 StrictMode；在 RTX 5060 Laptop 8GB 筆電上用真的 Ollama 跑過 `-Add`（含衍生模型）→ `-List` → `-Remove` 全流程
 - [~] 階段十三：試跑 `qwen3.8:27b`，和 12B、31B 用同一個沙盒比速度與 agent 表現。這是第一次用 Gemma 以外的密集 27B 驗證「密集 30B 級能不能自我稽核」。**已在 RTX 5060 Ti 16GB 桌機上用 `-Add qwen3.8:27b -Context 32768` 完成下載、設定與量速度**（39%/61% CPU/GPU、7.0 tok/s，見「`qwen3.8:27b` 實測速度」）；**2026-10-28 在 RTX Spark N1X 筆電（32 GB VRAM）上用 128K 上下文＋q8_0 KV 跑到 100% GPU、15.4 tok/s**；**尚缺**：timeout 沙盒的 agent 表現比較
 
 技能刻意**不**同步到全域技能目錄，見下方「技術決策」。
@@ -58,16 +58,17 @@
 
 ```text
 agent-local-llm/
-├── .opencode/
+├── .agents/
 │   ├── lib/
 │   │   └── LocalLlm.ps1              # 兩個技能共用的函式庫（dot-source，不是模組）
-│   └── skills/                       # OpenCode 專案技能（不裝到全域）
+│   └── skills/                       # 專案級技能正本（不裝到全域）
 │       ├── local-llm-setup/
 │       │   ├── SKILL.md
 │       │   └── setup-local-llm.ps1   # 新電腦設定、-Plan、-Check
 │       └── local-llm-model/
 │           ├── SKILL.md
 │           └── manage-model.ps1      # -List / -Add / -Bench / -Remove
+├── .claude/skills/<同名>/SKILL.md  # Claude Code 入口：只有同樣的 name／description，內文指向正本
 ├── tests/
 │   ├── assert.ps1                    # 兩支測試共用的斷言
 │   ├── test-local-llm-setup.ps1
@@ -91,7 +92,7 @@ agent-local-llm/
 **共用函式庫用 dot-source 的 `.ps1`，不用 `.psm1` 模組**
 模組有自己的作用域，裡面的函式讀不到呼叫端腳本的 `$Yes`、`$SkipInstall` 這類參數。改成模組的話，`Confirm-Step` 等函式都得多傳參數，行為也可能跟著變。`LocalLlm.ps1` 只定義常數與函式、不執行任何流程，所以測試能直接 dot-source；主腳本有主流程，測試仍用 AST 抽函式。
 
-函式庫放在 `.opencode/lib/`，不放在任一技能資料夾裡。兩個技能地位對等，放進其中一個會讓另一個看起來依賴它。代價是技能資料夾不能單獨複製出去用，腳本找不到函式庫時會直接說明這件事。
+函式庫放在 `.agents/lib/`，不放在任一技能資料夾裡。兩個技能地位對等，放進其中一個會讓另一個看起來依賴它。代價是技能資料夾不能單獨複製出去用，腳本找不到函式庫時會直接說明這件事。
 
 **自動選型仍然只選 Gemma**
 改名後 `local-llm-setup` 的 `$GpuProfiles` 還是全 Gemma。只有它在本專案實測過，沒實測的東西不讓腳本自動選中（跟 MLX tag 不進 `$MacProfiles` 同一條原則）。其他家族用 `local-llm-model -Add` 手動加入；哪天某一家實測夠多，再考慮進選型表。
@@ -298,7 +299,7 @@ server log 顯示 KV cache 只建在 **16 層**：131072 下 K、V 各 2176 MiB�
 全域的 `OLLAMA_CONTEXT_LENGTH` 在這台沒設，server log 記的是 `OLLAMA_CONTEXT_LENGTH:0`。0.40 的桌面 app 至少在這台沒有注入出廠的 32768，和 0.32 時不同，原因沒查。
 
 **技能放專案層級，不進全域**
-路徑是 `.opencode/skills/local-llm-setup/` 與 `.opencode/skills/local-llm-model/` —— OpenCode 對專案技能會從 cwd 往上找到 git worktree 根目錄。刻意不裝進 `~/.config/opencode/skills/`，也不跑 `skill-sync`：兩個技能只服務「OpenCode 接本機模型」這一件事，沒有跨專案使用的理由，放全域只會在每個專案的技能清單裡佔位置。而且它們依賴專案裡的 `.opencode/lib/LocalLlm.ps1`，單獨複製出去也跑不起來。
+正本路徑是 `.agents/skills/local-llm-setup/` 與 `.agents/skills/local-llm-model/`（Codex、OpenCode、Antigravity 直接讀；OpenCode 對專案技能會從 cwd 往上找到 git worktree 根目錄）。Claude Code 只讀 `.claude/skills/`，所以那裡放同名入口：只有相同的 `name`／`description`，內文叫 Claude 去讀正本，不複製整份；`name`／`description` 變動時兩邊一起改。2026-12-09 由 `.opencode/skills/` 搬來，原位置只有 OpenCode 讀得到。刻意不裝進 `~/.config/opencode/skills/`，也不跑 `skill-sync`：兩個技能只服務「OpenCode 接本機模型」這一件事，沒有跨專案使用的理由，放全域只會在每個專案的技能清單裡佔位置。而且它們依賴專案裡的 `.agents/lib/LocalLlm.ps1`，單獨複製出去也跑不起來。
 
 **macOS 只支援 Apple Silicon**
 Intel Mac 沒有 Ollama 可用的 GPU 加速（Metal 後端只對 Apple Silicon 有效），純 CPU 跑 12B 不堪用。腳本在 `Get-MacHardware` 用 `uname -m` 檢查，不是 arm64 就直接 throw 並說明原因，而不是讓使用者下載完 7.6GB 才發現跑不動。
@@ -401,7 +402,7 @@ pwsh -NoProfile -File ./tests/test-local-llm-setup.ps1
 pwsh -NoProfile -File ./tests/test-local-llm-model.ps1
 ```
 
-隔離測試共 203 項（setup 104 ＋ model 99）：不連網、不安裝、不下載模型、不建立或刪除模型、不動使用者環境變數、不碰真正的 `opencode.json`。改到 `.opencode/lib/LocalLlm.ps1` 時兩支都要跑。
+隔離測試共 203 項（setup 104 ＋ model 99）：不連網、不安裝、不下載模型、不建立或刪除模型、不動使用者環境變數、不碰真正的 `opencode.json`。改到 `.agents/lib/LocalLlm.ps1` 時兩支都要跑。
 
 兩支都在 `Set-StrictMode -Version Latest` 下跑，和腳本本身一致。共用函式庫直接 dot-source；主腳本用 AST 抽函式。`$GpuProfiles`／`$CpuProfiles` 也從 AST 抽賦值敘述，不在測試裡另抄一份，免得抄的那份和腳本漂移了測試照樣會過。顯卡篩選也改成直接測腳本實際呼叫的 `Select-UsableGpu`，理由相同。斷言工具與「dot-source 路徑指得到檔案」的檢查放在 `tests/assert.ps1`。
 

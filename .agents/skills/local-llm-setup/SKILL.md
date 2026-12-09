@@ -16,11 +16,11 @@ description: 在一台電腦上從零把 Ollama 裝好並接進 OpenCode（一�
 5. 寫入 OpenCode 的 `opencode.json`
 6. 實際送一則訊息驗證，並比對 server log 確認上下文真的生效
 
-主腳本：本技能資料夾的 `setup-local-llm.ps1`。共用函式在專案的 `.opencode/lib/LocalLlm.ps1`，腳本會自己載入。
+主腳本：本技能資料夾的 `setup-local-llm.ps1`。共用函式在專案的 `.agents/lib/LocalLlm.ps1`，腳本會自己載入。
 
 **跟 local-llm-model 的分工**：這支處理「一台電腦做一次」的事。已經設定好的電腦要加入、試跑、量速度或刪除某一顆模型，用 `local-llm-model`。它可以只給單一模型設上下文，不會動到這裡設的全域值。
 
-這是**專案層級**技能（`.opencode/skills/`），只在 agent-local-llm 專案裡生效，刻意不安裝到全域。不要用 `skill-sync` 把它同步到其他 Agent 的技能目錄。
+這是**專案層級**技能（正本 `.agents/skills/`，Claude Code 入口 `.claude/skills/`），只在 agent-local-llm 專案裡生效，刻意不安裝到全域。不要用 `skill-sync` 把它同步到其他 Agent 的技能目錄。
 
 ## 支援平台
 
