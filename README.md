@@ -56,11 +56,11 @@ pwsh -NoProfile -File ./.agents/skills/local-llm-model/manage-model.ps1 -Remove 
 | 平台 | 加速方式 | 狀態 |
 |------|---------|------|
 | Windows + NVIDIA 獨顯 | CUDA | 已在 RTX 5060 Ti 16GB、RTX 5060 Laptop 8GB 實測 |
+| Windows on ARM + NVIDIA（統一記憶體，如 RTX Spark） | CUDA | 已在一台切出 32 GB VRAM 的筆電實測，100% GPU。`nvidia-smi` 讀不到顯存（回 `[N/A]`）的機器改照總記憶體的比例估，這條路還沒實機驗證 |
+| Windows on ARM，沒有 NVIDIA（如 Snapdragon） | 無 | 只能走 CPU，腳本會說明 |
 | Windows + AMD 獨顯 | ROCm | 支援，但 Ollama 只認部分 gfx 型號 |
 | macOS + Apple Silicon | Metal（統一記憶體） | 已實作，**尚未在實機驗證** |
-| macOS + Intel | 無 | 不支援，腳本會擋掉並說明原因 |
-
-Intel Mac 沒有 Ollama 可用的 GPU 加速，純 CPU 跑 12B 不堪用，所以直接擋掉而不是讓你等半天才發現。
+| macOS + Intel | 無 | 不支援：沒有 Ollama 可用的 GPU 加速，腳本會直接擋掉並說明原因 |
 
 ## local-llm-setup 做了什麼
 
@@ -74,8 +74,6 @@ Intel Mac 沒有 Ollama 可用的 GPU 加速，純 CPU 跑 12B 不堪用，所�
 | 6. 重啟 Ollama | 結束 `ollama`、`ollama app`、`llama-server` 後重開 `ollama app.exe` | `osascript` 結束 App 後 `open -a Ollama` |
 | 7. 寫 OpenCode 設定 | 合併進 `~/.config/opencode/opencode.json`（先自動備份，保留既有的 mcp／permission 等設定） | 同左 |
 | 8. 驗證 | 送一則訊息到 `/v1/chat/completions`，印出 `ollama ps`，並比對 server log 的實際注入值 | 同左 |
-
-`Win32_VideoController.AdapterRAM` 是 32-bit 有號整數，超過 4GB 會失真，所以 Windows 這邊不用它。
 
 ## 選型表（local-llm-setup 自動選型）
 
@@ -153,16 +151,20 @@ pwsh -NoProfile -File ./.agents/skills/local-llm-setup/setup-local-llm.ps1 -Mode
 
 分配讀 `/api/ps` 的 `size_vram / size`，格式和 `ollama ps` 的 PROCESSOR 欄一樣。
 
-16GB 卡（RTX 5060 Ti、61.7 GB 記憶體）上的參照點：
+實測的參照點：
 
-| 模型 | 分配 | 生成速度 |
-|---|---|---|
-| `gemma4:12b` | 100% GPU | 38.8 tok/s |
-| `gemma4:26b-a4b-it-qat`（MoE，啟用 4B） | 31%/69% CPU/GPU | 49.8 tok/s |
-| `gemma4:31b-it-qat`（密集，上下文 131072） | 57%/43% CPU/GPU | 3.9 tok/s |
-| `qwen3.8:27b-ctx32k`（密集，上下文 32768） | 39%/61% CPU/GPU | 7.0 tok/s |
+| 硬體 | 模型 | 分配 | 生成速度 |
+|---|---|---|---|
+| 16GB 卡（RTX 5060 Ti、61.7 GB 記憶體） | `gemma4:12b` | 100% GPU | 38.8 tok/s（Ollama 0.32）；45.7–47.9（0.34） |
+| 同上 | `gemma4:26b-a4b-it-qat`（MoE，啟用 4B） | 31%/69% CPU/GPU | 49.8 tok/s |
+| 同上 | `gemma4:31b-it-qat`（密集，上下文 131072） | 57%/43% CPU/GPU | 3.9 tok/s |
+| 同上 | `qwen3.8:27b-ctx32k`（密集，上下文 32768） | 39%/61% CPU/GPU | 7.0 tok/s |
+| 同上 | `qwen3.8:27b-ctx64k`（上下文 65536） | 48%/52% CPU/GPU | 5.3–5.7 tok/s |
+| 32 GB VRAM（Windows on ARM 筆電，KV cache q8_0） | `qwen3.8:27b-ctx128k`（上下文 131072） | 100% GPU | 14.5–16.3 tok/s |
 
 **看激活參數，不是總參數**：MoE 31% 掉到 CPU 還比 12B 快，因為每個 token 只算 4B；密集 31B 每個 token 都要穿過放在 CPU 的那 57%。權重超過顯存的密集模型，先有心理準備會慢一個數量級。
+
+Qwen 的上下文從 32K 加倍到 64K，CPU 的比例就從 39% 升到 48%：顯存已經滿了的時候，多出來的 KV cache 會把權重擠到 CPU。顯存夠（32 GB）就能 128K 全 GPU。
 
 ## 為什麼上下文要設兩次
 
@@ -270,42 +272,22 @@ pwsh -NoProfile -File ./tests/test-local-llm-setup.ps1
 pwsh -NoProfile -File ./tests/test-local-llm-model.ps1
 ```
 
-共 187 項（101 ＋ 86），兩支都在 StrictMode 下跑：
+共 209 項（setup 110 ＋ model 99），兩支都在 StrictMode 下跑：
 
-- **setup**：語法與編碼、兩條選型路徑（選型表直接從腳本 AST 抽出，不另抄一份）、顯卡篩選、LaunchAgent plist、設定合併與備份、`.json`／`.jsonc` 並存、server log 解析與不一致偵測
-- **model**：參數組、tag 正規化與 registry 網址、衍生模型命名與 `num_ctx` 解析、能力旗標、速度與分配換算、顯存粗估、上下文比對、移除目標挑選（不誤刪同前綴模型）、設定移除與預設值殘留、API 欄位缺漏
+- **setup**：語法與編碼、兩條選型路徑（選型表直接從腳本 AST 抽出，不另抄一份）、顯卡篩選、Windows on ARM 統一記憶體、LaunchAgent plist、設定合併與備份、`.json`／`.jsonc` 並存、server log 解析與不一致偵測
+- **model**：參數組、tag 正規化與 registry 網址、衍生模型命名與 `num_ctx` 解析、能力旗標、速度與分配換算、冷載入判斷、顯存粗估、上下文比對、移除目標挑選（不誤刪同前綴模型）、設定移除與預設值殘留、API 欄位缺漏
 
 改到 `.agents/lib/LocalLlm.ps1` 時兩支都要跑。
 
-## 資料夾結構
+### 對外相依
 
-```text
-agent-local-llm/
-├── .agents/
-│   ├── lib/
-│   │   └── LocalLlm.ps1              # 兩個技能共用的函式庫（dot-source）
-│   └── skills/                       # 專案級技能正本（不裝到全域）
-│       ├── local-llm-setup/
-│       │   ├── SKILL.md
-│       │   └── setup-local-llm.ps1   # 新電腦設定、-Plan、-Check
-│       └── local-llm-model/
-│           ├── SKILL.md
-│           └── manage-model.ps1      # -List / -Add / -Bench / -Remove
-├── .claude/skills/<同名>/SKILL.md  # Claude Code 入口：只有同樣的 name／description，內文指向正本
-├── tests/
-│   ├── assert.ps1                    # 兩支測試共用的斷言
-│   ├── test-local-llm-setup.ps1
-│   └── test-local-llm-model.ps1
-├── AGENTS.md              # 跨 Agent 專案藍圖
-├── handoff.md             # 跨工作階段交接（不進 repo）
-├── CLAUDE.md              # Claude Code 橋接
-├── README.md
-├── LICENSE
-├── .gitattributes
-└── .gitignore
-```
+- Ollama（winget id `Ollama.Ollama`）與它的本機 API：`/api/tags`、`/api/show`、`/api/ps`、`/api/generate`
+- Ollama registry 的 manifest API（`registry.ollama.ai/v2/.../manifests/<tag>`，下載前查大小；非官方 API，查不到時腳本照常下載）
+- OpenCode 設定 schema：<https://opencode.ai/config.json>。OpenCode 沒有內建的 Ollama provider，走 `@ai-sdk/openai-compatible`
 
-技能正本刻意放在 `.agents/skills/` 這個**專案層級**路徑，只在這個專案裡生效，不安裝到 `~/.config/opencode/skills/`；Claude Code 的入口在 `.claude/skills/`，只指向正本。它們只服務 OpenCode 接本機模型這一件事，沒有跨專案使用的理由，也不需要 `skill-sync` 同步到其他 Agent。
+### 技能放在哪
+
+技能正本在 `.agents/skills/` 這個**專案層級**路徑，只在這個專案裡生效，不安裝到全域；Claude Code 的入口在 `.claude/skills/`，只指向正本。兩支腳本依賴 `.agents/lib/LocalLlm.ps1`，所以技能資料夾不能單獨複製出去用，要整個 repo 一起下載。
 
 ## 授權
 

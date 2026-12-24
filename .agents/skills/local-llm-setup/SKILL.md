@@ -27,6 +27,8 @@ description: 在一台電腦上從零把 Ollama 裝好並接進 OpenCode（一�
 | 平台 | 加速 | 備註 |
 |------|------|------|
 | Windows + NVIDIA | CUDA | 已在 RTX 5060 Ti 16GB、RTX 5060 Laptop 8GB 實測 |
+| Windows on ARM + NVIDIA（統一記憶體） | CUDA | 已在一台切出 32 GB VRAM 的筆電實測 100% GPU；`nvidia-smi` 讀不到顯存時改照總記憶體的比例估（未實機驗證），以 `ollama ps` 的 CPU/GPU 比例為準 |
+| Windows on ARM，沒有 NVIDIA | 無 | 只能走 CPU |
 | Windows + AMD 獨顯 | ROCm | Ollama 只認部分 gfx 型號 |
 | macOS + Apple Silicon | Metal | 已實作，**尚未實機驗證** |
 | macOS + Intel | 無 | 不支援，腳本會擋掉 |
