@@ -12,14 +12,6 @@
 
 專案原名 `agent-gemma`，只接 Gemma。2026-09-11 為了試跑 `qwen3.8:27b` 改名並拆技能，見下方「為什麼拆成兩個技能」。
 
-## 同步層級
-
-| 層級 | 位置 | 用途 |
-|------|------|------|
-| L1 本地 | `我的雲端硬碟/agents/agent-local-llm`（GDrive 同步） | `AGENTS.md` 藍圖＋`handoff.md` 交接＋`CLAUDE.md` 橋接 |
-| L2 GitHub | [changyiwu/agent-local-llm](https://github.com/changyiwu/agent-local-llm)（**公開**；舊網址 `agent-gemma` 由 GitHub 自動轉址） | 版本控制與雲端備份（`handoff.md` 不進 repo） |
-| L3 Obsidian | vault 內 `agent-local-llm/專案工作流程.md` | 詳細脈絡、決策紀錄、踩坑筆記、更動紀錄 |
-
 ## 三個檔案的職責（依「時效性」分家，不是依「詳細程度」）
 
 | 檔案 | 時效 | 寫入方式 | 放什麼 |
@@ -36,7 +28,7 @@
 
 目前沒有固定時程。
 
-## 目標與路線圖
+## 待辦
 
 - [x] 階段一：確認 Ollama 的 Gemma 4 實際 tag 與大小、OpenCode provider schema、Ollama 上下文預設行為
 - [x] 階段二：完成 `setup-gemma.ps1`（硬體偵測、選型表、安裝、拉模型、環境變數、設定合併、煙霧測試）
@@ -366,6 +358,7 @@ Gemma 4 最大就是 31B，沒有更大的參數量。選型表只收了每個�
 
 ## 工作約定
 
+- 同步：GitHub `changyiwu/agent-local-llm`（公開）；舊網址 `agent-gemma` 由 GitHub 自動轉址；Obsidian 筆記 `agent-local-llm/專案工作流程.md`。
 操作型規則，與上面的「技術決策」分開：那邊解釋為什麼這樣設計，這邊是動手時不要踩的雷。
 
 **測 OpenCode CLI：不可用 `timeout` 包裝，也不可放進巢狀 bash 腳本**
