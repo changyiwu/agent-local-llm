@@ -161,6 +161,7 @@ pwsh -NoProfile -File ./.agents/skills/local-llm-setup/setup-local-llm.ps1 -Mode
 | 同上 | `qwen3.8:27b-ctx32k`（密集，上下文 32768） | 39%/61% CPU/GPU | 7.0 tok/s |
 | 同上 | `qwen3.8:27b-ctx64k`（上下文 65536） | 48%/52% CPU/GPU | 5.3–5.7 tok/s |
 | 32 GB VRAM（Windows on ARM 筆電，KV cache q8_0） | `qwen3.8:27b-ctx128k`（上下文 131072） | 100% GPU | 14.5–16.3 tok/s |
+| 同上（Ollama 0.40.26） | `gemma4:26b-a4b-it-qat-ctx128k`（MoE，啟用 4B，上下文 131072） | 100% GPU | 81.3–83.6 tok/s |
 
 **看激活參數，不是總參數**：MoE 31% 掉到 CPU 還比 12B 快，因為每個 token 只算 4B；密集 31B 每個 token 都要穿過放在 CPU 的那 57%。權重超過顯存的密集模型，先有心理準備會慢一個數量級。
 
