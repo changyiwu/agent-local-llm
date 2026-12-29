@@ -14,7 +14,7 @@
 ## 待辦
 
 - [ ] 在實體 Mac 上驗證 macOS 路徑（目前只有邏輯與 plist 格式的測試）：LaunchAgent 與 Ollama 的啟動順序、等效 VRAM 比例、macOS 桌面 app 會不會用 GUI 設定覆蓋上下文、MLX 後端與 GGUF 的差距
-- [ ] 24GB 以上的卡全 GPU 跑選型表上面幾階（目前只在 16GB 卡上用 CPU offload 測過 MoE 與 31B）
+- [ ] 24GB 以上的卡全 GPU 跑 `gemma4:31b-it-qat` 與 `31b-it-q8_0`（`26b-a4b-it-qat` 已在 32GB VRAM 上測過，31B 只在 16GB 卡上用 CPU offload 測過）
 - [ ] 用同一個沙盒比較 `gemma4:12b` 與 `qwen3.8:27b` 的 agent 表現，一併驗「搜尋名稱時不分大小寫」這條規則有沒有用
 - [ ] `LocalLlm.ps1` 的 Windows on ARM 理由文字仍寫「走不走 CUDA 尚未實機驗證」，實機已確認會用 GPU；統一記憶體那條分支（`nvidia-smi` 回 `[N/A]`）仍只有假資料的測試
 
